@@ -4,47 +4,31 @@
 //#define DEBUG       // commentare per disabilitare modo debug
 
 
-#define M1_DIRECTION_PIN 6    // asse Y
-#define M1_PULSE_PIN 3        // asse Y
+#define P1_DIRECTION_PIN 6    // asse Y
+#define P1_PULSE_PIN 3        // asse Y
 
-#define M2_DIRECTION_PIN 7    // asse Z
-#define M2_PULSE_PIN 4        // asse Z
+#define P2_DIRECTION_PIN 7    // asse Z
+#define P2_PULSE_PIN 4        // asse Z
 
-#define M3_DIRECTION_PIN 5    // asse X
-#define M3_PULSE_PIN 2        // asse X
+#define P3_DIRECTION_PIN 5    // asse X
+#define P3_PULSE_PIN 2        // asse X
 
-#define M4_DIRECTION_PIN 13   // asse A
-#define M4_PULSE_PIN 12       // asse A
+#define P4_DIRECTION_PIN 13   // asse A
+#define P4_PULSE_PIN 12       // asse A
 
 
-#define M1_LIMIT_SWITCH_PIN 14
-#define M2_LIMIT_SWITCH_PIN 15
-#define M3_LIMIT_SWITCH_PIN 16
-#define M4_LIMIT_SWITCH_PIN 17
-
-//                            //  Pin per comandi manuali
-#define SELECTOR_1_PIN  31    //  Low: attiva motore 1
-#define SELECTOR_2_PIN  33    //  Low: attiva motore 2
-#define SELECTOR_3_PIN  35    //  Low: attiva motore 3
-#define SELECTOR_4_PIN  37    //  Low: attiva motore 4
-
-#define OPEN_BUTTON_PIN     34    //  Low: muove in direzione apertura
-#define CLOSE_BUTTON_PIN    36    //  Low: muove in direzione chiusura
+#define P1_LIMIT_SWITCH_PIN 14
+#define P2_LIMIT_SWITCH_PIN 15
+#define P3_LIMIT_SWITCH_PIN 16
+#define P4_LIMIT_SWITCH_PIN 17
 
 //                            // Pin per relé
-#define MOTOR_POWER_PIN  41   //  Controllo corrente motori
-#define MAGNET_1_PIN     40   //  Attiva magnete 1
-#define MAGNET_2_PIN     42   //  Attiva magnete 2
-#define MAGNET_3_PIN     44   //  Attiva magnete 3
-#define MAGNET_4_PIN     46   //  Attiva magnete 4
+#define ATTUATORE_1_PIN     40   //  Attiva magnete 1
+#define ATTUATORE_2_PIN     42   //  Attiva magnete 2
+#define ATTUATORE_3_PIN     44   //  Attiva magnete 3
+#define ATTUATORE_4_PIN     46   //  Attiva magnete 4
 
-#define MANUAL_MODE_LED_PIN 32    //  Led di segnalazione modo manuale
-
-#define ENABLE_PIN  8         // Pin abilitazione Shield-CNC (non usato)
-
-#define DEBOUNCE_TIME 200     // Intervallo verifica debounce (ms)
-
-#define MAGNET_TIME 1000      // Durata impulso per rilascio magneti (ms)
+#define ENABLE_PIN  8         // Pin abilitazione motori
 
 //  Valori default per microstepping 1/4
 #define DEFAULT_MAX_POSITION 54000  // Angolo massimo (step: corrisponde a 270°)
@@ -65,5 +49,7 @@
 #define ILL_CMD  '4'    // Comando non riconosciuto
 #define MANUAL   '5'    // Comando illegale in modo manuale
 #define DISABLED '6'    // Driver motori disabilitato
+#define UNEXP    '7'    // Risposta inattesa.
 
+#define DEBOUNCE_TIME   200   // in millisec
 #endif

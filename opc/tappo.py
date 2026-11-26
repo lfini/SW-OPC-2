@@ -29,9 +29,9 @@ except:                 #pylint: disable=W0702
 import serial
 from serial.tools.list_ports import comports
 
-__version__ = "2.2"
+__version__ = "2.3"
 __author__ = "Luca Fini"
-__date__ = "02/2026"
+__date__ = "11/2026"
 
 ################## Parametri - devono corrispondere alle impostazioni nel firmware
 TTY_SPEED = 9600
@@ -51,39 +51,69 @@ START_DELAY = 8              # ritardo movimento petali in apertura/chiusura (se
 GRADI_MICROSTEP = GRADI_STEP/MICROSTEP/DEMOLTIPLICA_MECCANICA
 
 HELP = """
- Comandi di interrogazione:
 
- Cod. Risposta  Descrizione
- a    x,y,z,a   Accelerazione per i quattro petali
- i    xxxxxxx   Identificazione (numero di versione del firmware)
- m    x,y,z,a   Angolo max per i quattro petali
- f    0/1/2/3/4 Petalo attivo in modo manuale (0: modo automatico)
- p    x,y,z,a   Posizione dei 4 petali
- s    x,y,z,a   Velocità corrente per i quattro petali
- v    x,y,z,a   Velocità max per i quattro petali
- w    x,y,z,a   Stato limit switch: 1=aperto 0=chiuso
+Elenchi comandi:
 
- Comandi di impostazione valori (NOTA: i petali sono numerati da 1 a 4):
+ ?i - interrogazione
+ ?v - impostazione valori
+ ?a - azione
 
- Cod. Risposta  Descrizione
- 0N    errcod    Imposta posizione corrente come 0 per petalo N
- MNxxx errcod   Imposta valore massimo angolo (in num di step) raggiungibile per petalo N
- ANxxx errcod   Imposta valore accelerazione (steps/sec^2) per petalo N
- VNxxx errcod   Imposta valore velocità massima per petalo N
+ ?e - Codici di risposta/errore
 
- Comandi di movimento (NOTA: i petali sono numerati da 1 a 4):
-
- Cod. Risposta  Descrizione
- d     errcod    Disabilita alimentazione motori
- e     errcod    Abilita alimentazione motori
- oNxxx errcod    muove petalo N di xxx passi in direzione "apertura"
- cNxxx errcod    muove petalo N di xxx passi in direzione "chiusura"
- gNxxx errcod    muove petalo N a posizione assoluta
- rN    errcod    Rilascia magnete petalo N
- xN    errcod    Stop (interrompe movimento del..) petalo N
- X     errcod    Stop tutti i petali
 """
 
+HELP_I = """
+ Comandi di interrogazione (NOTA: i valori nelle risposte sono in ordine
+                                    dell'indice di petalo)
+  
+   Cod. Risposta  Descrizione
+   a    a,a,a,a   Accelerazione per i quattro petali (step/s^2)
+   b    A/D       Stato aBilitazione motori (A: abilitati, D: disabilitati)
+   i    .......   Identificazione (numero di versione del firmware)
+   l    s,s,s,s   Stato limit switch (1: chiuso, 0: aperto)
+   m    x,x,x,x   Posizione massima per i quattro petali (num. step)
+   p    p,p,p,p   Posizione corrente dei 4 petali (num. step)
+   v    v,v,v,v   Velocità corrente per i quattro petali (step/s)
+   s    v,v,v,v   Velocità massima per i quattro petali (step/s)
+ """
+
+HELP_V = """
+ Comandi di impostazione valori (N: numero petalo [1...4]
+  
+   Cod.  Risposta  Descrizione
+   0N     errcod   Imposta posizione corrente come 0 per petalo N
+   ANxxx  errcod   Imposta valore accelerazione (step/sec^2)
+   MNxxx  errcod   Imposta massima posizione raggiungibile (step)
+   SNxxx  errcod   Imposta valore velocità massima per petalo N
+ """
+
+HELP_A = """
+ Comandi di azione (N: numero petalo [1...4]
+  
+   Cod.  Risposta  Descrizione
+   d      errcod   Disabilita alimentazione motori
+   e      errcod   Abilita alimentazione motori
+   oNxxx  errcod   Muove petalo di xxx passi in direzione "apertura"
+   cNxxx  errcod   Muove petalo di xxx passi in direzione "chiusura"
+   gNxxx  errcod   Muove petalo a posizione assoluta
+   tN     errcod   Rilascia magnete attuatore
+   TN     errcod   Attiva magnete attuatore
+   xN     errcod   Stop (interrompe movimento del..) petalo
+   X      errcod   Stop tutti i petali
+
+"""
+HELP_E = """
+ Codici di risposta:
+
+   0  Comando eseguito correttamente
+
+   1  Errore numero petalo
+   2  Comando non eseguibile con motore in movimento
+   3  Comando non eseguibile (posiz. < 0 o posiz. > posiz. max)
+   4  Comando non riconosciuto
+   5  Comando non eseguibile in modo manuale
+   6  Driver motori non attivo
+"""
 WARNING_1 = """
 ***********************************************************
 *  Attenzione il programma consente di mandare qualunque  *
@@ -364,24 +394,21 @@ def reply(cmd, msg):
     match cmd[0]:
         case 'a':
             print("REPLY - Accelerazioni:", msg, "(step/s^2)")
-        case 'f':
-            if msg[0] == "M":
-                mode = f"Manuale (selettore: {msg[1]})"
-            else:
-                mode = "A"
-            print("REPLY - Modo funzionamento:", mode)
         case 'i':
             print("REPLY - Identificazione:", msg)
         case 'm':
             print("REPLY - Angolo max:", msg, "(step)")
         case 'p':
             print("REPLY - Posizione:", msg, "(step)")
-        case 's':
-            print("REPLY - Velocità:", msg, "(step/s)")
         case 'v':
+            print("REPLY - Velocità:", msg, "(step/s)")
+        case 's':
             print("REPLY - Velocità max:", msg, "(step/s)")
-        case 'w':
+        case 'l':
             print("REPLY - Lim. Switch:", msg, "(1:aperto, 0:chiuso)")
+        case 'b':
+            print("REPLY - Abilitazione motori:", msg, "(A:abilitati, D:disabilitati)")
+
         case _:
             print("REPLY:", msg, "- Inatteso!")
 
@@ -439,7 +466,7 @@ def initialize():
         GLOB.log("Controllore non connesso")
         GLOB.status = GlobalStatus.UNCONNECTED
         return False
-    GLOB.log(f"Controllore connesso: {GLOB.ident}")
+    GLOB.log(f"Controllore connesso su serial {GLOB.tty}: {GLOB.ident}")
     GLOB.status = GlobalStatus.UNKNOWN
     return True
 
@@ -570,8 +597,23 @@ def test_comandi():
         if not cmd:
             print(HELP)
             continue
-        if cmd[:1] == "q":
+        if cmd[:1].lower() == "q":
             break
+        if cmd[:1] == "?":
+            if cmd[1:2].lower() == "i":
+                print(HELP_I)
+                continue
+            if cmd[1:2].lower() == "v":
+                print(HELP_V)
+                continue
+            if cmd[1:2].lower() == "a":
+                print(HELP_A)
+                continue
+            if cmd[1:2].lower() == "e":
+                print(HELP_E)
+                continue
+            print(HELP)
+            continue
         ret = send_command(cmd)
         if ret in TABELLA_ERRORI:
             print("REPLY:", ret, "-", TABELLA_ERRORI[ret])
