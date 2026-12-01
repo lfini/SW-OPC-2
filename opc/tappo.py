@@ -29,7 +29,7 @@ except:                 #pylint: disable=W0702
 import serial
 from serial.tools.list_ports import comports
 
-__version__ = "2.3"
+__version__ = "2.4"
 __author__ = "Luca Fini"
 __date__ = "11/2026"
 
@@ -73,8 +73,10 @@ HELP_I = """
    l    s,s,s,s   Stato limit switch (1: chiuso, 0: aperto)
    m    x,x,x,x   Posizione massima per i quattro petali (num. step)
    p    p,p,p,p   Posizione corrente dei 4 petali (num. step)
-   v    v,v,v,v   Velocità corrente per i quattro petali (step/s)
+   r    A/D/T     Modello di driver selezionato. A: A4988, D: DRV8825, T: TMC2130
    s    v,v,v,v   Velocità massima per i quattro petali (step/s)
+   v    v,v,v,v   Velocità corrente per i quattro petali (step/s)
+
  """
 
 HELP_V = """
@@ -83,6 +85,7 @@ HELP_V = """
    Cod.  Risposta  Descrizione
    0N     errcod   Imposta posizione corrente come 0 per petalo N
    ANxxx  errcod   Imposta valore accelerazione (step/sec^2)
+   Dx     errcod   Imposta tipo driver (x= A: A4988, D: DRV8825, T: TMC2130)
    MNxxx  errcod   Imposta massima posizione raggiungibile (step)
    SNxxx  errcod   Imposta valore velocità massima per petalo N
  """
@@ -93,8 +96,8 @@ HELP_A = """
    Cod.  Risposta  Descrizione
    d      errcod   Disabilita alimentazione motori
    e      errcod   Abilita alimentazione motori
-   oNxxx  errcod   Muove petalo di xxx passi in direzione "apertura"
-   cNxxx  errcod   Muove petalo di xxx passi in direzione "chiusura"
+   oNxxx  errcod   Muove petalo di xxx passi in direzione apertura
+   cNxxx  errcod   Muove petalo di xxx passi in direzione chiusura
    gNxxx  errcod   Muove petalo a posizione assoluta
    tN     errcod   Rilascia magnete attuatore
    TN     errcod   Attiva magnete attuatore
@@ -129,8 +132,9 @@ WRONG_NUM = "1"
 MOVING = "2"
 OVERLIMIT = "3"
 CMD_UNKN = "4"
-MANUAL_MODE = "5"
-DISABLED = "6"
+DISABLED = "5"
+ILL_TYPE = "6"
+UNEXPECTED = "9"
 
 
 # Codici di errore esterni
@@ -148,8 +152,9 @@ TABELLA_ERRORI = {
     MOVING: "Comando non eseguibile con petalo in moto",
     OVERLIMIT: "Superamento limite (comando 'g')",
     CMD_UNKN: "Comando non riconosciuto",
-    MANUAL_MODE: "Comando non eseguibile in modo manuale",
     DISABLED: "Driver motori disabilitato",
+    UNEXPECTED: "Comando non atteso (forse errore firmware)",
+    ILL_TYPE: "Errore specifica tipo driver",
 
     INTERRUPT: "Operazione interrotta su richiesta",
     WRONG_POS: "Posizione petali anomala",
@@ -315,7 +320,7 @@ def _debug(text):
 
 
 def send_command(cmd):
-    "Invia comando al coltrollore e gestisce messaggi di debug 'out of band'"
+    "Invia comando al controllore e gestisce messaggi di debug 'out of band'"
     tcmd = ("!" + cmd + ":").encode("ascii")
     _debug(f"sending command: {tcmd}")
     try:
@@ -404,6 +409,8 @@ def reply(cmd, msg):
             print("REPLY - Velocità:", msg, "(step/s)")
         case 's':
             print("REPLY - Velocità max:", msg, "(step/s)")
+        case 'r':
+            print("REPLY - Tipo driver:", msg, "(A: A4988, D: DRV8825, T: TMC2130)")
         case 'l':
             print("REPLY - Lim. Switch:", msg, "(1:aperto, 0:chiuso)")
         case 'b':
@@ -426,7 +433,7 @@ def wrong_position():
     Controlla che i petali non siano in posizione anomala per l'homing.
     Return: Codice errore o SUCCESS se la posizione è corretta
     """
-    ret = send_command("w")
+    ret = send_command("l")
     if ret in CTRL_ERRORS:
         return ret
     swtc = ret.split(",")
@@ -614,11 +621,15 @@ def test_comandi():
                 continue
             print(HELP)
             continue
-        ret = send_command(cmd)
-        if ret in TABELLA_ERRORI:
-            print("REPLY:", ret, "-", TABELLA_ERRORI[ret])
-        else:
-            reply(cmd, ret)
+        sequence = cmd.split(";")
+        for scmd in sequence:
+            ret = send_command(scmd)
+            if ret in TABELLA_ERRORI:
+                print("REPLY:", ret, "-", TABELLA_ERRORI[ret])
+                if ret != SUCCESS:
+                    break;
+            else:
+                reply(scmd, ret)
 
 
 def test_homing():

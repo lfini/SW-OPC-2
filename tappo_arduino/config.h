@@ -47,9 +47,9 @@
 #define NO_EXE   '2'    // Comando non eseguibile (motore in moto)
 #define LIMIT    '3'    // Comando "g" non eseguibile (intervento limite)
 #define ILL_CMD  '4'    // Comando non riconosciuto
-#define MANUAL   '5'    // Comando illegale in modo manuale
-#define DISABLED '6'    // Driver motori disabilitato
-#define UNEXP    '7'    // Risposta inattesa.
+#define DISABLED '5'    // Driver motori disabilitato
+#define ILL_TYPE '6'    // Errore specifica tipo driver
+#define UNEXP    '9'    // Risposta inattesa.
 
 #define DEBOUNCE_TIME   200   // in millisec
 #endif

@@ -18,29 +18,31 @@
 // l    s,s,s,s   Stato limit switch (1: chiuso, 0: aperto)
 // m    x,x,x,x   Posizione massima per i quattro petali (num. step)
 // p    p,p,p,p   Posizione corrente dei 4 petali (num. step)
-// v    v,v,v,v   Velocità corrente per i quattro petali (step/s)
+// r    A/D/T     Modello di driver selezionato. A: A4988, D: DRV8825, T: TMC2130
 // s    v,v,v,v   Velocità massima per i quattro petali (step/s)
+// v    v,v,v,v   Velocità corrente per i quattro petali (step/s)
 
 
 // Comandi di impostazione valori (N: numero petalo [1...4]
 //
 // Cod.  Risposta  Descrizione
-// 0N     errcod   Imposta posizione corrente come 0 per petalo N
-// ANxxx  errcod   Imposta valore accelerazione (step/sec^2)
-// MNxxx  errcod   Imposta massima posizione raggiungibile (step)
-// SNxxx  errcod   Imposta valore velocità massima per petalo N
+// 0n     errcod   Imposta posizione corrente come 0 per petalo n
+// Anxxx  errcod   Imposta valore accelerazione per petalo n (step/sec^2)
+// Dx     errcod   Imposta tipo driver (x= A: A4988, D: DRV8825, T: TMC2130)
+// Mnxxx  errcod   Imposta massima posizione raggiungibile per petalo n (step)
+// Snxxx  errcod   Imposta valore velocità massima per petalo n
 
 // Comandi di azione (N: numero petalo [1...4]
 //
 // Cod.  Risposta  Descrizione
 // d      errcod   Disabilita alimentazione motori
 // e      errcod   Abilita alimentazione motori
-// oNxxx  errcod   Muove petalo di xxx passi in direzione "apertura"
-// cNxxx  errcod   Muove petalo di xxx passi in direzione "chiusura"
-// gNxxx  errcod   Muove petalo a posizione assoluta
-// tN     errcod   Rilascia magnete attuatore
-// TN     errcod   Attiva magnete attuatore
-// xN     errcod   Stop (interrompe movimento del..) petalo
+// onxxx  errcod   Muove petalo di xxx passi in direzione "apertura"
+// cnxxx  errcod   Muove petalo di xxx passi in direzione "chiusura"
+// gnxxx  errcod   Muove petalo a posizione assoluta
+// tn     errcod   Rilascia magnete attuatore
+// Tn     errcod   Attiva magnete attuatore
+// xn     errcod   Stop (interrompe movimento del..) petalo
 // X      errcod   Stop tutti i petali
 
 // Codici di risposta:
@@ -64,13 +66,17 @@
 #define MOTOR_IF_TYPE AccelStepper::DRIVER
 
 #ifdef DEBUG
-char *ident = "Tappo OPC v. 3.6 - DEBUG";
+char *ident = "Tappo OPC v. 3.9 - DEBUG.";
 #else
-char *ident = "Tappo OPC v. 3.6";
+char *ident = "Tappo OPC v. 3.9";
 #endif
 
 static char reply_buffer[REPLY_BUF_LEN+1];
 static char command_buffer[BUF_LEN+1];
+
+static char driver_model = 'T';     // modello driver di default
+
+bool using_tmc = (driver_model == 'T');
 
 int char_ix = 0;
 bool command_ready = false;
@@ -94,7 +100,7 @@ LimitSwitch l_switch[] = {LimitSwitch(P1_LIMIT_SWITCH_PIN),
 
 int pin_attuatori[4] = {ATTUATORE_1_PIN, ATTUATORE_2_PIN, ATTUATORE_3_PIN, ATTUATORE_4_PIN};
 
-static char* command_list = "XxdeplsvamibcogtT0MAS";  // elenco comandi 
+static char* command_list = "XxdeplsvamibcogtrDT0MAS";  // elenco comandi 
 
 void setup() {
   Serial.begin(9600);
@@ -181,10 +187,17 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
       return;
     };
     case 'p': {      // Comando: legge posizione dei quattro motori
-      Serial.print(motors[0].currentPosition()); Serial.print(','); 
-      Serial.print(motors[1].currentPosition()); Serial.print(',');
-      Serial.print(motors[2].currentPosition()); Serial.print(',');
-      Serial.println(motors[3].currentPosition());
+      if(using_tmc) {
+        Serial.print(-motors[0].currentPosition()); Serial.print(','); 
+        Serial.print(-motors[1].currentPosition()); Serial.print(',');
+        Serial.print(-motors[2].currentPosition()); Serial.print(',');
+        Serial.println(-motors[3].currentPosition());
+      } else {
+        Serial.print(motors[0].currentPosition()); Serial.print(','); 
+        Serial.print(motors[1].currentPosition()); Serial.print(',');
+        Serial.print(motors[2].currentPosition()); Serial.print(',');
+        Serial.println(motors[3].currentPosition());
+      };
       return;
     };
     case 'l': {     // Comando: legge stato dei quattro finecorsa
@@ -195,10 +208,17 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
       return;
     };
     case 'v': {    // Comando: legge velocità dei quattro motori
-      Serial.print(motors[0].speed()); Serial.print(','); 
-      Serial.print(motors[1].speed()); Serial.print(',');
-      Serial.print(motors[2].speed()); Serial.print(','); 
-      Serial.println(motors[3].speed());
+      if(using_tmc) {
+        Serial.print(-motors[0].speed()); Serial.print(','); 
+        Serial.print(-motors[1].speed()); Serial.print(',');
+        Serial.print(-motors[2].speed()); Serial.print(','); 
+        Serial.println(-motors[3].speed());
+      } else {
+        Serial.print(motors[0].speed()); Serial.print(','); 
+        Serial.print(motors[1].speed()); Serial.print(',');
+        Serial.print(motors[2].speed()); Serial.print(','); 
+        Serial.println(motors[3].speed());
+      };
       return;
     };
     case 's': {    // Comando: legge velocità massima dei quattro motori
@@ -226,11 +246,25 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
       Serial.println(ident);
       return;
     };
-    case 'b': {   // Comando: interroga stato abilitazione, E: abilitato, D: disabilitato
+    case 'b': {   // Comando: interroga stato abilitazione, A: abilitato, D: disabilitato
       if(digitalRead(ENABLE_PIN) == LOW)
         Serial.println('A');
       else
         Serial.println('D');
+      return;
+    };
+    case 'r': {  // Comando: interroga tipo di driver impostato
+      Serial.println(driver_model);
+      return;
+    };
+    case 'D': {  // Comando: imposta tipo di driver
+      if(!strchr("ADT", command_buffer[1])) {    // controllo validità comando
+        Serial.println(ILL_TYPE);
+        return;
+      };
+      driver_model = command_buffer[1];
+      using_tmc = (driver_model == 'T');
+      Serial.println(SUCCESS);
       return;
     };
   };
@@ -243,6 +277,7 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
   };
 
   switch(cmd) {
+    long value;
     int errcod;
     case 'x': {       // Comando: stop motore petalo N
       if(digitalRead(ENABLE_PIN) == HIGH) {     // Controllo driver abilitato
@@ -258,7 +293,10 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
         Serial.println(DISABLED);
         return;
       }
-      long value = -atol(command_buffer+2);  // converte in intero valore spostamento
+      if(using_tmc) 
+        value = atol(command_buffer+2);  // converte in intero valore spostamento
+      else
+        value = -atol(command_buffer+2);  // converte in intero valore spostamento
       motors[n_petal].move(value);
       Serial.println(SUCCESS);
       return;
@@ -268,7 +306,10 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
         Serial.println(DISABLED);
         return;
       }
-      long value = atol(command_buffer+2);  // converte in intero valore spostamento
+      if(using_tmc) 
+        value = -atol(command_buffer+2);  // converte in intero valore spostamento
+      else
+        value = atol(command_buffer+2);  // converte in intero valore spostamento
       motors[n_petal].move(value);
       Serial.println(SUCCESS);
       return;
@@ -278,11 +319,13 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
         Serial.println(DISABLED);
         return;
       }
-      long value = atol(command_buffer+2);    // converte in intero valore posizione
+      value = atol(command_buffer+2);    // converte in intero valore posizione
       if(value < 0 || value > max_position[n_petal]) {
         Serial.println(LIMIT);
         return;
       };
+      if(using_tmc)
+        value = -value;
       motors[n_petal].moveTo(value);
       Serial.println(SUCCESS);
       return;
@@ -303,7 +346,7 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
       return;
     };
     case 'M': {   // Comando: imposta valore massimo posizione
-      long value = atol(command_buffer+2);
+      value = atol(command_buffer+2);
       max_position[n_petal] = value;
       Serial.println(SUCCESS);
      return;
