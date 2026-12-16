@@ -66,9 +66,9 @@
 #define MOTOR_IF_TYPE AccelStepper::DRIVER
 
 #ifdef DEBUG
-char *ident = "Tappo OPC v. 3.9 - DEBUG.";
+char *ident = "Tappo OPC v. 3.10 - DEBUG.";
 #else
-char *ident = "Tappo OPC v. 3.9";
+char *ident = "Tappo OPC v. 3.10";
 #endif
 
 static char reply_buffer[REPLY_BUF_LEN+1];
@@ -293,6 +293,10 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
         Serial.println(DISABLED);
         return;
       }
+      if(motors[n_petal].isRunning()) {
+        Serial.println(NO_EXE);
+        return;
+      }
       if(using_tmc) 
         value = atol(command_buffer+2);  // converte in intero valore spostamento
       else
@@ -306,6 +310,10 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
         Serial.println(DISABLED);
         return;
       }
+      if(motors[n_petal].isRunning()) {
+        Serial.println(NO_EXE);
+        return;
+      }
       if(using_tmc) 
         value = -atol(command_buffer+2);  // converte in intero valore spostamento
       else
@@ -317,6 +325,10 @@ void ExecCommandInternal() {          // Esecuzione dei comandi
     case 'g': {        // Comando: vai a posizione data
       if(digitalRead(ENABLE_PIN) == HIGH) {     // Controllo driver abilitato
         Serial.println(DISABLED);
+        return;
+      }
+      if(motors[n_petal].isRunning()) {
+        Serial.println(NO_EXE);
         return;
       }
       value = atol(command_buffer+2);    // converte in intero valore posizione
